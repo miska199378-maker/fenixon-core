@@ -7,7 +7,8 @@
 - **Ticker:** FNX
 - **Consensus Algorithm:** Proof-of-Work (SHA-256)
 - **Maximum Supply:** 50,000,000 FNX
-- **Block Reward:** 10 FNX
+- **Initial Emission (Blocks 1–2,000):** 10,000 FNX per block (Initial Network Distribution)
+- **Standard Block Reward (Blocks 2,001+):** 10 FNX per block
 - **Halving Interval:** Every 1,500,000 blocks
 - **Address Prefix:** `fnx1` (Bech32 / Native SegWit)
 - **P2P Port:** `9333`
