@@ -44,7 +44,7 @@
 * **Official Mining Pool (PPLNS & Solo):** https://fenixoncoin.xyz/pool
 * **Bitcointalk Announcement:** https://bitcointalk.org/index.php?topic=5601745.new
 * **Market Tracker (Blockspot.io):** https://blockspot.io/coin/fenixon-fnx/
-* **Pre-compiled Binaries:** https://https://github.com/releases
+* **Pre-compiled Binaries:** https://github.com
 
 ---
 
@@ -54,7 +54,7 @@ To bring FNX liquidity into decentralized finance, **Wrapped FENIXON (`wFNX`)** 
 
 * **Network:** Polygon (PoS)
 * **Contract Address:** `0xb19a26478C073172E8bfC669b01627408DF422e7`
-* **Block Explorer:** https://https://polygonscan.com
+* **Block Explorer:** https://polygonscan.com
 * **DEX Liquidity:** Uniswap (`wFNX / WPOL`)
 
 ---
@@ -94,7 +94,7 @@ addnode=13.61.173.199:9333
 ## Building from Source (CMake)
 
 ```bash
-git clone https://https://github.com.git
+git clone https://github.com
 cd fenixon-core
 cmake -B build
 cmake --build build -j\$(nproc)
