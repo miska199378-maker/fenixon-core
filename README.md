@@ -4,11 +4,11 @@
   <p><strong>An independent SHA-256 Proof-of-Work cryptocurrency built on the modern Bitcoin Core v31 C++ codebase with Native SegWit (Bech32) support.</strong></p>
 
   <p>
-    <a href="https://fenixoncoin.xyz">Website & Explorer</a> •
+   <a href="https://fenixoncoin.xyz">Website & Explorer</a> •
     <a href="https://fenixoncoin.xyz/pool">Official Mining Pool</a> •
     <a href="https://bitcointalk.org/index.php?topic=5601745.new">Bitcointalk ANN</a> •
     <a href="https://blockspot.io/coin/fenixon-fnx/">Blockspot</a> •
-    <a href="https://https://github.com/releases">Releases</a>
+    <a href="https://github.com">Releases</a>
   </p>
 </div>
 
