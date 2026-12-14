@@ -16,6 +16,16 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
     assert(pindexLast != nullptr);
     unsigned int nProofOfWorkLimit = UintToArith256(params.powLimit).GetCompact();
 
+    // FENIXON Hardfork at height 36094: reset stuck difficulty and prevent future freezes
+    if (pindexLast->nHeight + 1 >= 36094 && pindexLast->nHeight + 1 < 141547) {
+        if (pindexLast->nHeight + 1 == 36094) {
+            return nProofOfWorkLimit;
+        }
+        if (pblock->GetBlockTime() > pindexLast->GetBlockTime() + params.nPowTargetSpacing * 2) {
+            return nProofOfWorkLimit;
+        }
+    }
+
     // Only change once per difficulty adjustment interval
     if ((pindexLast->nHeight+1) % params.DifficultyAdjustmentInterval() != 0)
     {
