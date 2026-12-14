@@ -11,6 +11,25 @@
 #include <uint256.h>
 #include <util/check.h>
 
+namespace {
+// FENIXON Hardfork at height 151200 (75 * 2016): overflow-free 256-bit retarget math
+constexpr int FENIXON_OVERFLOW_FIX_HEIGHT = 151200;
+
+arith_uint256 MulDivClamp256(const arith_uint256& v, int64_t num, int64_t den, const arith_uint256& limit)
+{
+    assert(num > 0 && den > 0);
+    const arith_uint256 d(static_cast<uint64_t>(den));
+    const arith_uint256 a(static_cast<uint64_t>(num));
+    const arith_uint256 q = v / d;
+    const arith_uint256 r = v - q * d;
+    const arith_uint256 rem = (r * a) / d;
+    if (q > limit / a) return limit;
+    const arith_uint256 prod = q * a;
+    if (rem >= limit || prod > limit - rem) return limit;
+    return prod + rem;
+}
+} // namespace
+
 unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHeader *pblock, const Consensus::Params& params)
 {
     assert(pindexLast != nullptr);
@@ -85,11 +104,15 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
         bnNew.SetCompact(pindexLast->nBits);
     }
 
-    bnNew *= nActualTimespan;
-    bnNew /= params.nPowTargetTimespan;
+    if (pindexLast->nHeight + 1 >= FENIXON_OVERFLOW_FIX_HEIGHT) {
+        bnNew = MulDivClamp256(bnNew, nActualTimespan, params.nPowTargetTimespan, bnPowLimit);
+    } else {
+        bnNew *= nActualTimespan;
+        bnNew /= params.nPowTargetTimespan;
 
-    if (bnNew > bnPowLimit)
-        bnNew = bnPowLimit;
+        if (bnNew > bnPowLimit)
+            bnNew = bnPowLimit;
+    }
 
     return bnNew.GetCompact();
 }
@@ -109,19 +132,35 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
         arith_uint256 observed_new_target;
         observed_new_target.SetCompact(new_nbits);
 
-        // Historical epochs near powLimit (>232 bits) wrap 256-bit arithmetic on multiply
         arith_uint256 old_target_check;
         old_target_check.SetCompact(old_nbits);
-        if (old_target_check.bits() > 232) return true;
 
-        // Calculate the largest difficulty value possible:
         arith_uint256 largest_difficulty_target;
-        largest_difficulty_target.SetCompact(old_nbits);
-        largest_difficulty_target *= largest_timespan;
-        largest_difficulty_target /= params.nPowTargetTimespan;
+        arith_uint256 smallest_difficulty_target;
+        if (height >= FENIXON_OVERFLOW_FIX_HEIGHT) {
+            largest_difficulty_target = MulDivClamp256(old_target_check, largest_timespan, params.nPowTargetTimespan, pow_limit);
+            smallest_difficulty_target = MulDivClamp256(old_target_check, smallest_timespan, params.nPowTargetTimespan, pow_limit);
+        } else {
+            // Historical epochs near powLimit (>232 bits) wrap 256-bit arithmetic on multiply
+            if (old_target_check.bits() > 232) return true;
 
-        if (largest_difficulty_target > pow_limit) {
-            largest_difficulty_target = pow_limit;
+            // Calculate the largest difficulty value possible:
+            largest_difficulty_target.SetCompact(old_nbits);
+            largest_difficulty_target *= largest_timespan;
+            largest_difficulty_target /= params.nPowTargetTimespan;
+
+            if (largest_difficulty_target > pow_limit) {
+                largest_difficulty_target = pow_limit;
+            }
+
+            // Calculate the smallest difficulty value possible:
+            smallest_difficulty_target.SetCompact(old_nbits);
+            smallest_difficulty_target *= smallest_timespan;
+            smallest_difficulty_target /= params.nPowTargetTimespan;
+
+            if (smallest_difficulty_target > pow_limit) {
+                smallest_difficulty_target = pow_limit;
+            }
         }
 
         // Round and then compare this new calculated value to what is
@@ -129,16 +168,6 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
         arith_uint256 maximum_new_target;
         maximum_new_target.SetCompact(largest_difficulty_target.GetCompact());
         if (maximum_new_target < observed_new_target) return false;
-
-        // Calculate the smallest difficulty value possible:
-        arith_uint256 smallest_difficulty_target;
-        smallest_difficulty_target.SetCompact(old_nbits);
-        smallest_difficulty_target *= smallest_timespan;
-        smallest_difficulty_target /= params.nPowTargetTimespan;
-
-        if (smallest_difficulty_target > pow_limit) {
-            smallest_difficulty_target = pow_limit;
-        }
 
         // Round and then compare this new calculated value to what is
         // observed.
