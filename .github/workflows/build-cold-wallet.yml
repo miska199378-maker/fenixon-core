@@ -1,0 +1,112 @@
+name: Build FENIXON Cold Vault (Win / Mac / Linux / Android / iOS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'cold-v*'
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: cold-wallet
+
+jobs:
+  desktop:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run dist:linux
+        if: runner.os == 'Linux'
+      - run: npm run dist:win
+        if: runner.os == 'Windows'
+      - run: npm run dist:mac
+        if: runner.os == 'macOS'
+      - name: Normalize release filenames
+        shell: bash
+        run: |
+          mkdir -p dist_out
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            for f in release/*Setup*.exe; do [ -f "$f" ] && cp "$f" dist_out/FENIXON_Cold_Wallet_Setup.exe; done
+            for f in release/*.exe; do case "$f" in *Setup*|*uninstaller*) ;; *) cp "$f" dist_out/FENIXON_Cold_Wallet_Portable.exe ;; esac; done
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            for f in release/*.dmg; do [ -f "$f" ] && cp "$f" dist_out/FENIXON_Cold_Wallet.dmg; done
+          else
+            for f in release/*.AppImage; do [ -f "$f" ] && cp "$f" dist_out/FENIXON_Cold_Wallet.AppImage; done
+            for f in release/*.deb; do [ -f "$f" ] && cp "$f" dist_out/FENIXON_Cold_Wallet.deb; done
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fenixon-cold-${{ runner.os }}
+          path: cold-wallet/dist_out/*
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - run: npm install
+      - run: npm run build
+      - run: npx cap add android || true
+      - run: npx cap sync android
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - run: |
+          mkdir -p dist_out
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist_out/FENIXON_Cold_Wallet.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fenixon-cold-android
+          path: cold-wallet/dist_out/FENIXON_Cold_Wallet.apk
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build
+      - run: npx cap add ios || true
+      - run: npx cap sync ios
+      - run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO archive -archivePath build/FENIXONColdVault.xcarchive
+      - run: |
+          mkdir -p dist_out
+          cd build && zip -r ../dist_out/FENIXON_Cold_Wallet_iOS_xcarchive.zip FENIXONColdVault.xcarchive
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fenixon-cold-ios
+          path: cold-wallet/dist_out/FENIXON_Cold_Wallet_iOS_xcarchive.zip
+
+  publish:
+    needs: [desktop, android, ios]
+    if: startsWith(github.ref, 'refs/tags/cold-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        working-directory: artifacts
+        run: sha256sum * > FENIXON_Cold_Wallet_Native_SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
