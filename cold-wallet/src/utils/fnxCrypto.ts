@@ -1,8 +1,11 @@
+import { generateMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
+import { wordlist as ENGLISH_WORDLIST } from '@scure/bip39/wordlists/english.js';
+import { HDKey } from '@scure/bip32';
+
 const SECP_P = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2fn;
 const SECP_N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 const SECP_GX = 0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n;
 const SECP_GY = 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n;
-
 const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
@@ -50,13 +53,23 @@ export function sha256(data: Uint8Array): Uint8Array {
       const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
       const maj = (a & b) ^ (a & c) ^ (b & c);
       const t2 = (S0 + maj) >>> 0;
-      h = g; g = f; f = e; e = (d + t1) >>> 0;
-      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + t1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (t1 + t2) >>> 0;
     }
-    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
-    H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
-    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
-    H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    H[0] = (H[0] + a) >>> 0;
+    H[1] = (H[1] + b) >>> 0;
+    H[2] = (H[2] + c) >>> 0;
+    H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0;
+    H[5] = (H[5] + f) >>> 0;
+    H[6] = (H[6] + g) >>> 0;
+    H[7] = (H[7] + h) >>> 0;
   }
 
   const out = new Uint8Array(32);
@@ -87,7 +100,12 @@ export function ripemd160(data: Uint8Array): Uint8Array {
   dv.setUint32(paddedLen - 8, bitLen >>> 0, true);
   dv.setUint32(paddedLen - 4, Math.floor(bitLen / 0x100000000), true);
 
-  let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+  let h0 = 0x67452301;
+  let h1 = 0xefcdab89;
+  let h2 = 0x98badcfe;
+  let h3 = 0x10325476;
+  let h4 = 0xc3d2e1f0;
+
   const rotl = (x: number, n: number) => (x << n) | (x >>> (32 - n));
   const f = (j: number, x: number, y: number, z: number) => {
     if (j < 16) return x ^ y ^ z;
@@ -96,8 +114,8 @@ export function ripemd160(data: Uint8Array): Uint8Array {
     if (j < 64) return (x & z) | (y & ~z);
     return x ^ (y | ~z);
   };
-  const X = new Uint32Array(16);
 
+  const X = new Uint32Array(16);
   for (let off = 0; off < paddedLen; off += 64) {
     for (let i = 0; i < 16; i++) X[i] = dv.getUint32(off + i * 4, true);
     let al = h0, bl = h1, cl = h2, dl = h3, el = h4;
@@ -140,8 +158,10 @@ function mod(a: bigint, m: bigint): bigint {
 }
 
 function modInv(a: bigint, m: bigint): bigint {
-  let t = 0n, newT = 1n;
-  let r = m, newR = mod(a, m);
+  let t = 0n;
+  let newT = 1n;
+  let r = m;
+  let newR = mod(a, m);
   while (newR !== 0n) {
     const q = r / newR;
     [t, newT] = [newT, t - q * newT];
@@ -151,14 +171,17 @@ function modInv(a: bigint, m: bigint): bigint {
   return t < 0n ? t + m : t;
 }
 
-interface Pt { x: bigint; y: bigint; }
+interface Pt {
+  x: bigint;
+  y: bigint;
+}
 
 function pointAdd(p1: Pt | null, p2: Pt | null): Pt | null {
   if (!p1) return p2;
   if (!p2) return p1;
   if (p1.x === p2.x) {
     if (mod(p1.y + p2.y, SECP_P) === 0n) return null;
-    const lam = mod((3n * p1.x * p1.x) * modInv(2n * p1.y, SECP_P), SECP_P);
+    const lam = mod(3n * p1.x * p1.x * modInv(2n * p1.y, SECP_P), SECP_P);
     const x3 = mod(lam * lam - 2n * p1.x, SECP_P);
     const y3 = mod(lam * (p1.x - x3) - p1.y, SECP_P);
     return { x: x3, y: y3 };
@@ -183,11 +206,16 @@ function pointMul(k: bigint): Pt {
 }
 
 export function bytesToHex(b: Uint8Array): string {
-  return Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('');
+  return Array.from(b)
+    .map((x) => x.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 export function hexToBytes(hex: string): Uint8Array {
   const clean = hex.trim().replace(/^0x/i, '');
+  if (clean.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(clean)) {
+    throw new Error('Invalid hex format');
+  }
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i++) {
     out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
@@ -223,14 +251,14 @@ export function base58Decode(str: string): Uint8Array {
   }
   let hex = num === 0n ? '' : num.toString(16);
   if (hex.length % 2) hex = '0' + hex;
-  const body = hexToBytes(hex);
-  let zeros = 0;
+  const bytes = hex ? hexToBytes(hex) : new Uint8Array(0);
+  let leadingZeros = 0;
   for (const ch of str) {
-    if (ch === '1') zeros++;
+    if (ch === '1') leadingZeros++;
     else break;
   }
-  const out = new Uint8Array(zeros + body.length);
-  out.set(body, zeros);
+  const out = new Uint8Array(leadingZeros + bytes.length);
+  out.set(bytes, leadingZeros);
   return out;
 }
 
@@ -347,6 +375,57 @@ export function deriveWalletFromPrivBytes(privBytes: Uint8Array): {
   return { address, wif, privHex: bytesToHex(privBytes), pubkeyHex: bytesToHex(pub) };
 }
 
+export function normalizeMnemonic(mnemonic: string): string {
+  return mnemonic.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function generateSeedMnemonic(wordCount: 12 | 24 = 12): string {
+  return generateMnemonic(ENGLISH_WORDLIST, wordCount === 24 ? 256 : 128);
+}
+
+export function isValidMnemonic(mnemonic: string): boolean {
+  const clean = normalizeMnemonic(mnemonic);
+  if (!clean) return false;
+  return validateMnemonic(clean, ENGLISH_WORDLIST);
+}
+
+export function getBip39Wordlist(): string[] {
+  return ENGLISH_WORDLIST;
+}
+
+export interface DerivedHdAccount {
+  index: number;
+  path: string;
+  address: string;
+  wif: string;
+  privHex: string;
+  pubkeyHex: string;
+}
+
+export function deriveHdAccount(
+  mnemonic: string,
+  accountIndex = 0,
+  bip39Passphrase = ''
+): DerivedHdAccount {
+  const clean = normalizeMnemonic(mnemonic);
+  if (!validateMnemonic(clean, ENGLISH_WORDLIST)) {
+    throw new Error('Invalid BIP39 seed phrase checksum');
+  }
+  const seed = mnemonicToSeedSync(clean, bip39Passphrase);
+  const root = HDKey.fromMasterSeed(seed);
+  const path = `m/84'/0'/0'/0/${accountIndex}`;
+  const child = root.derive(path);
+  if (!child.privateKey) {
+    throw new Error('Failed to derive BIP32 private key');
+  }
+  const derived = deriveWalletFromPrivBytes(child.privateKey);
+  return {
+    index: accountIndex,
+    path,
+    ...derived,
+  };
+}
+
 export interface AutoWalletData {
   address: string;
   wif: string;
@@ -354,8 +433,6 @@ export interface AutoWalletData {
   pubkeyHex: string;
   createdAt: number;
 }
-
-const AUTO_WALLET_KEY = 'fnx_auto_wallet';
 
 export function generateNewFnxWallet(): AutoWalletData {
   for (;;) {
@@ -369,39 +446,11 @@ export function generateNewFnxWallet(): AutoWalletData {
   }
 }
 
-export function loadAutoWallet(): AutoWalletData | null {
-  try {
-    const raw = localStorage.getItem(AUTO_WALLET_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as AutoWalletData;
-    if (
-      parsed &&
-      typeof parsed.address === 'string' &&
-      /^fnx1[ac-hj-np-z02-9]{20,90}$/.test(parsed.address) &&
-      typeof parsed.wif === 'string' &&
-      typeof parsed.privHex === 'string'
-    ) {
-      return parsed;
-    }
-  } catch {}
-  return null;
-}
-
-export function saveAutoWallet(w: AutoWalletData): void {
-  try {
-    localStorage.setItem(AUTO_WALLET_KEY, JSON.stringify(w));
-    localStorage.setItem('fnx_last_addr', w.address);
-    localStorage.setItem('fnx_game_addr', w.address);
-    window.dispatchEvent(new CustomEvent('fnx-wallet-key-updated', { detail: { address: w.address } }));
-  } catch {}
-}
-
-export function getOrCreateAutoWallet(): AutoWalletData {
-  const existing = loadAutoWallet();
-  if (existing) return existing;
-  const created = generateNewFnxWallet();
-  saveAutoWallet(created);
-  return created;
+export interface FnxUtxo {
+  txid: string;
+  vout: number;
+  amount: number;
+  confirmations?: number;
 }
 
 function concatBytes(parts: Uint8Array[]): Uint8Array {
@@ -481,15 +530,12 @@ function signDigestRfc6979(digest32: Uint8Array, privBytes: Uint8Array): { r: bi
   }
   const z = bytesToBigInt(digest32) % SECP_N;
   const bx = concatBytes([bigIntTo32Bytes(d), bigIntTo32Bytes(z)]);
-
   let v: Uint8Array = new Uint8Array(32).fill(0x01);
   let kHmac: Uint8Array = new Uint8Array(32).fill(0x00);
-
   kHmac = hmacSha256(kHmac, concatBytes([v, new Uint8Array([0x00]), bx]));
   v = hmacSha256(kHmac, v);
   kHmac = hmacSha256(kHmac, concatBytes([v, new Uint8Array([0x01]), bx]));
   v = hmacSha256(kHmac, v);
-
   for (let attempt = 0; attempt < 256; attempt++) {
     v = hmacSha256(kHmac, v);
     const k = bytesToBigInt(v);
@@ -497,11 +543,8 @@ function signDigestRfc6979(digest32: Uint8Array, privBytes: Uint8Array): { r: bi
       const pt = pointMul(k);
       const r = mod(pt.x, SECP_N);
       if (r !== 0n) {
-        let s = mod(modInv(k, SECP_N) * (z + r * d), SECP_N);
-        if (s !== 0n) {
-          if (s > SECP_N / 2n) s = SECP_N - s;
-          return { r, s };
-        }
+        const s = mod(modInv(k, SECP_N) * (z + r * d), SECP_N);
+        if (s !== 0n) return { r, s };
       }
     }
     kHmac = hmacSha256(kHmac, concatBytes([v, new Uint8Array([0x00])]));
@@ -512,14 +555,8 @@ function signDigestRfc6979(digest32: Uint8Array, privBytes: Uint8Array): { r: bi
 
 function signDigestLowS(digest32: Uint8Array, privBytes: Uint8Array): Uint8Array {
   const { r, s } = signDigestRfc6979(digest32, privBytes);
-  return concatBytes([encodeDerSig(r, s), new Uint8Array([0x01])]);
-}
-
-export interface FnxUtxo {
-  txid: string;
-  vout: number;
-  amount: number;
-  height?: number;
+  const lowS = s > SECP_N / 2n ? SECP_N - s : s;
+  return concatBytes([encodeDerSig(r, lowS), new Uint8Array([0x01])]);
 }
 
 export function buildAndSignP2wpkhTx(params: {
@@ -533,16 +570,13 @@ export function buildAndSignP2wpkhTx(params: {
   const privBytes = /^[0-9a-fA-F]{64}$/.test(params.privHexOrWif.trim())
     ? hexToBytes(params.privHexOrWif.trim())
     : wifToPrivKey(params.privHexOrWif.trim());
-
   const derived = deriveWalletFromPrivBytes(privBytes);
   if (derived.address.toLowerCase() !== params.fromAddress.trim().toLowerCase()) {
     throw new Error('Private key does not match sender address');
   }
-
   const fromProg = decodeBech32Address(params.fromAddress);
   const toProg = decodeBech32Address(params.toAddress);
   const pubBytes = hexToBytes(derived.pubkeyHex);
-
   if (!Number.isFinite(params.amountFnx) || params.amountFnx <= 0) {
     throw new Error('Invalid amount');
   }
@@ -561,8 +595,8 @@ export function buildAndSignP2wpkhTx(params: {
     seenUtxos.add(key);
     dedupUtxos.push(u);
   }
-  const sorted = dedupUtxos.sort((a, b) => Number(b.amount) - Number(a.amount));
 
+  const sorted = dedupUtxos.sort((a, b) => Number(b.amount) - Number(a.amount));
   const chosen: Array<FnxUtxo & { sat: bigint }> = [];
   let totalIn = 0n;
   for (const u of sorted) {
@@ -590,11 +624,9 @@ export function buildAndSignP2wpkhTx(params: {
   const outsBytes = concatBytes(
     outputs.map((o) => concatBytes([u64le(o.sat), varInt(o.spk.length), o.spk]))
   );
-
   const hashPrevouts = sha256d(prevouts);
   const hashSequence = sha256d(sequences);
   const hashOutputs = sha256d(outsBytes);
-
   const scriptCode = concatBytes([
     new Uint8Array([0x19, 0x76, 0xa9, 0x14]),
     fromProg,
@@ -631,7 +663,6 @@ export function buildAndSignP2wpkhTx(params: {
       concatBytes([hexToBytes(u.txid).reverse(), u32le(u.vout), new Uint8Array([0x00]), u32le(0xfffffffd)])
     )
   );
-
   const rawTx = concatBytes([
     u32le(2),
     new Uint8Array([0x00, 0x01]),
@@ -647,6 +678,7 @@ export function buildAndSignP2wpkhTx(params: {
   if (totalOutSat + feeSat !== totalIn) {
     throw new Error('Transaction balance invariant check failed');
   }
+
   const nonWitTx = concatBytes([
     u32le(2),
     varInt(chosen.length),
@@ -656,7 +688,6 @@ export function buildAndSignP2wpkhTx(params: {
     u32le(0),
   ]);
   const txid = bytesToHex(sha256d(nonWitTx).reverse());
-
   return {
     rawHex: bytesToHex(rawTx),
     txid,
@@ -665,76 +696,31 @@ export function buildAndSignP2wpkhTx(params: {
   };
 }
 
-const SESSION_WIF_MAP_KEY = 'fnx_session_wifs_v1';
-const _memWalletKeys: Record<string, string> = {};
-
-export function saveSessionWalletKey(address: string, wifOrHex: string): void {
-  const clean = (address || '').trim().toLowerCase();
-  const secret = (wifOrHex || '').trim();
-  if (!clean || !secret) return;
-  _memWalletKeys[clean] = secret;
-  try {
-    const raw = sessionStorage.getItem(SESSION_WIF_MAP_KEY);
-    const map: Record<string, string> = raw ? JSON.parse(raw) : {};
-    map[clean] = secret;
-    sessionStorage.setItem(SESSION_WIF_MAP_KEY, JSON.stringify(map));
-  } catch {}
-  try {
-    window.dispatchEvent(new CustomEvent('fnx-wallet-key-updated', { detail: { address: clean } }));
-  } catch {}
+export interface VaultSecretPayload {
+  kind: 'hd-mnemonic' | 'single-wif';
+  walletName: string;
+  mnemonic?: string;
+  bip39Passphrase?: string;
+  accountCount?: number;
+  wif?: string;
+  createdAt: number;
 }
 
-export function getLocalWalletKey(address: string): string | null {
-  const clean = (address || '').trim().toLowerCase();
-  if (!clean) return null;
-  const aw = loadAutoWallet();
-  if (aw && aw.address.toLowerCase() === clean) {
-    return aw.wif || aw.privHex;
+const LOCAL_VAULT_KEY = 'fnx_encrypted_vault_v2';
+
+export async function encryptVaultPayload(payload: VaultSecretPayload, password: string): Promise<string> {
+  if (!password || password.length < 8) {
+    throw new Error('Password must be at least 8 characters');
   }
-  if (_memWalletKeys[clean]) return _memWalletKeys[clean];
-  try {
-    const raw = sessionStorage.getItem(SESSION_WIF_MAP_KEY);
-    if (raw) {
-      const map = JSON.parse(raw) as Record<string, string>;
-      if (map && typeof map[clean] === 'string' && map[clean]) {
-        return map[clean];
-      }
-    }
-  } catch {}
-  return null;
-}
-
-export function wifToAddressLocal(wif: string): string {
-  const priv = wifToPrivKey(wif);
-  return deriveWalletFromPrivBytes(priv).address;
-}
-
-export function signWithdrawAuth(
-  privHexOrWif: string,
-  addr: string,
-  toAddr: string,
-  amountFnx: number
-): { pubkey: string; signature: string } {
-  const clean = privHexOrWif.trim();
-  const privBytes = /^[0-9a-fA-F]{64}$/.test(clean)
-    ? hexToBytes(clean)
-    : wifToPrivKey(clean);
-  const derived = deriveWalletFromPrivBytes(privBytes);
-  const msg = new TextEncoder().encode(
-    `FENIXON_WITHDRAW:${addr.trim().toLowerCase()}:${toAddr.trim().toLowerCase()}:${amountFnx.toFixed(4)}`
-  );
-  const digest = sha256(msg);
-  const { r, s } = signDigestRfc6979(digest, privBytes);
-  const rHex = r.toString(16).padStart(64, '0');
-  const sHex = s.toString(16).padStart(64, '0');
-  return { pubkey: derived.pubkeyHex, signature: rHex + sHex };
-}
-
-export async function encryptWifKeystore(wifOrHex: string, passphrase: string): Promise<string> {
-  if (!passphrase || passphrase.length < 8) throw new Error('Passphrase must be at least 8 characters');
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const keyMat = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  const keyMat = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
   const aesKey = await crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt, iterations: 210000, hash: 'SHA-256' },
     keyMat,
@@ -742,24 +728,43 @@ export async function encryptWifKeystore(wifOrHex: string, passphrase: string): 
     false,
     ['encrypt']
   );
-  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, new TextEncoder().encode(wifOrHex.trim()));
+  const plaintext = JSON.stringify(payload);
+  const ct = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    aesKey,
+    new TextEncoder().encode(plaintext)
+  );
   return JSON.stringify({
-    v: 1,
+    v: 2,
     kdf: 'pbkdf2-sha256',
     iters: 210000,
     cipher: 'aes-256-gcm',
+    walletName: payload.walletName,
+    kind: payload.kind,
     salt: bytesToHex(salt),
     iv: bytesToHex(iv),
     ct: bytesToHex(new Uint8Array(ct)),
   });
 }
 
-export async function decryptWifKeystore(keystoreJson: string, passphrase: string): Promise<string> {
-  const parsed = JSON.parse(keystoreJson) as { iters?: number; salt: string; iv: string; ct: string };
+export async function decryptVaultPayload(vaultJson: string, password: string): Promise<VaultSecretPayload> {
+  const parsed = JSON.parse(vaultJson) as {
+    v?: number;
+    iters?: number;
+    salt: string;
+    iv: string;
+    ct: string;
+  };
   const salt = hexToBytes(parsed.salt);
   const iv = hexToBytes(parsed.iv);
   const ct = hexToBytes(parsed.ct);
-  const keyMat = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  const keyMat = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
   const aesKey = await crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt: salt.buffer as ArrayBuffer, iterations: Number(parsed.iters || 210000), hash: 'SHA-256' },
     keyMat,
@@ -767,6 +772,32 @@ export async function decryptWifKeystore(keystoreJson: string, passphrase: strin
     false,
     ['decrypt']
   );
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv.buffer as ArrayBuffer }, aesKey, ct.buffer as ArrayBuffer);
-  return new TextDecoder().decode(pt).trim();
+  const pt = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: iv.buffer as ArrayBuffer },
+    aesKey,
+    ct.buffer as ArrayBuffer
+  );
+  const decoded = new TextDecoder().decode(pt).trim();
+
+  if (!decoded.startsWith('{')) {
+    return {
+      kind: 'single-wif',
+      walletName: 'Imported Vault',
+      wif: decoded,
+      createdAt: Date.now(),
+    };
+  }
+  return JSON.parse(decoded) as VaultSecretPayload;
+}
+
+export function saveEncryptedVaultToDevice(vaultJson: string): void {
+  localStorage.setItem(LOCAL_VAULT_KEY, vaultJson);
+}
+
+export function loadEncryptedVaultFromDevice(): string | null {
+  return localStorage.getItem(LOCAL_VAULT_KEY);
+}
+
+export function clearEncryptedVaultFromDevice(): void {
+  localStorage.removeItem(LOCAL_VAULT_KEY);
 }
