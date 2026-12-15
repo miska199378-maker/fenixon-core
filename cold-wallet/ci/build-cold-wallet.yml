@@ -16,6 +16,7 @@ defaults:
 jobs:
   desktop:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -34,16 +35,18 @@ jobs:
       - name: Normalize release filenames
         shell: bash
         run: |
+          shopt -s nullglob
           mkdir -p dist_out
           if [ "${{ runner.os }}" = "Windows" ]; then
-            for f in release/*Setup*.exe; do [ -f "$f" ] && cp "$f" dist_out/FENIXON_Cold_Wallet_Setup.exe; done
+            for f in release/*Setup*.exe; do cp "$f" dist_out/FENIXON_Cold_Wallet_Setup.exe; done
             for f in release/*.exe; do case "$f" in *Setup*|*uninstaller*) ;; *) cp "$f" dist_out/FENIXON_Cold_Wallet_Portable.exe ;; esac; done
           elif [ "${{ runner.os }}" = "macOS" ]; then
-            for f in release/*.dmg; do [ -f "$f" ] && cp "$f" dist_out/FENIXON_Cold_Wallet.dmg; done
+            for f in release/*.dmg; do cp "$f" dist_out/FENIXON_Cold_Wallet.dmg; done
           else
-            for f in release/*.AppImage; do [ -f "$f" ] && cp "$f" dist_out/FENIXON_Cold_Wallet.AppImage; done
-            for f in release/*.deb; do [ -f "$f" ] && cp "$f" dist_out/FENIXON_Cold_Wallet.deb; done
+            for f in release/*.AppImage; do cp "$f" dist_out/FENIXON_Cold_Wallet.AppImage; done
+            for f in release/*.deb; do cp "$f" dist_out/FENIXON_Cold_Wallet.deb; done
           fi
+          ls -lh dist_out/
       - uses: actions/upload-artifact@v4
         with:
           name: fenixon-cold-${{ runner.os }}
@@ -60,15 +63,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
-      - run: npm install
-      - run: npm run build
-      - run: npx cap add android || true
-      - run: npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - run: |
-          mkdir -p dist_out
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist_out/FENIXON_Cold_Wallet.apk
+          yes | "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          npm install
+          npm run build
+          npx cap add android || true
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+          mkdir -p ../dist_out
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist_out/FENIXON_Cold_Wallet.apk
       - uses: actions/upload-artifact@v4
         with:
           name: fenixon-cold-android
