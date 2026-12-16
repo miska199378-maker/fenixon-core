@@ -337,7 +337,11 @@ export function encodeBech32Address(program20: Uint8Array, hrp = 'fnx'): string 
 }
 
 export function decodeBech32Address(addr: string, expectedHrp = 'fnx'): Uint8Array {
-  const lower = addr.trim().toLowerCase();
+  const trimmed = addr.trim();
+  const lower = trimmed.toLowerCase();
+  if (trimmed !== lower && trimmed !== trimmed.toUpperCase()) {
+    throw new Error('Mixed case Bech32 address');
+  }
   const pos = lower.lastIndexOf('1');
   if (pos < 1 || pos + 7 > lower.length) throw new Error('Invalid Bech32 address');
   const hrp = lower.slice(0, pos);
@@ -353,7 +357,7 @@ export function decodeBech32Address(addr: string, expectedHrp = 'fnx'): Uint8Arr
   }
   if (data[0] !== 0) throw new Error('Unsupported witness version');
   const prog = new Uint8Array(convertBits(data.slice(1, -6), 5, 8, false));
-  if (prog.length !== 20) throw new Error('Invalid witness program');
+  if (prog.length !== 20 && prog.length !== 32) throw new Error('Invalid witness program');
   return prog;
 }
 
@@ -575,6 +579,7 @@ export function buildAndSignP2wpkhTx(params: {
     throw new Error('Private key does not match sender address');
   }
   const fromProg = decodeBech32Address(params.fromAddress);
+  if (fromProg.length !== 20) throw new Error('Sender address must be P2WPKH');
   const toProg = decodeBech32Address(params.toAddress);
   const pubBytes = hexToBytes(derived.pubkeyHex);
   if (!Number.isFinite(params.amountFnx) || params.amountFnx <= 0) {
@@ -611,7 +616,7 @@ export function buildAndSignP2wpkhTx(params: {
 
   const changeSat = totalIn - amountSat - feeSat;
   const outputs: Array<{ sat: bigint; spk: Uint8Array }> = [
-    { sat: amountSat, spk: concatBytes([new Uint8Array([0x00, 0x14]), toProg]) },
+    { sat: amountSat, spk: concatBytes([new Uint8Array([0x00, toProg.length]), toProg]) },
   ];
   if (changeSat >= 546n) {
     outputs.push({ sat: changeSat, spk: concatBytes([new Uint8Array([0x00, 0x14]), fromProg]) });

@@ -2,6 +2,19 @@ const { app, BrowserWindow, dialog, ipcMain, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
+if (process.env.PORTABLE_EXECUTABLE_DIR) {
+  const portableDataDir = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'FENIXON_Vault_Data');
+  try {
+    fs.mkdirSync(portableDataDir, { recursive: true });
+    app.setPath('userData', portableDataDir);
+    app.setPath('sessionData', path.join(portableDataDir, 'Session'));
+    app.setPath('cache', path.join(portableDataDir, 'Cache'));
+    app.setPath('logs', path.join(portableDataDir, 'Logs'));
+  } catch (_err) {
+    // Keep default Electron path if portable folder is read-only
+  }
+}
+
 let airGapOffline = true;
 let mainWindow = null;
 

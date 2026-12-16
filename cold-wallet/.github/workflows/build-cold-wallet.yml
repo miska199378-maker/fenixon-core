@@ -86,13 +86,20 @@ jobs:
       - run: npx cap add ios || true
       - run: npx cap sync ios
       - run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO archive -archivePath build/FENIXONColdVault.xcarchive
-      - run: |
-          mkdir -p dist_out
-          cd build && zip -r ../dist_out/FENIXON_Cold_Wallet_iOS_xcarchive.zip FENIXONColdVault.xcarchive
+      - name: Package iOS IPA and xcarchive
+        run: |
+          mkdir -p dist_out ipa_stage/Payload
+          APP_PATH=$(find build/FENIXONColdVault.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then echo "ERROR: .app not found inside xcarchive"; exit 1; fi
+          cp -R "$APP_PATH" ipa_stage/Payload/
+          (cd ipa_stage && zip -qry ../dist_out/FENIXON_Cold_Wallet.ipa Payload)
+          rm -rf ipa_stage
+          (cd build && zip -qry ../dist_out/FENIXON_Cold_Wallet_iOS_xcarchive.zip FENIXONColdVault.xcarchive)
+          ls -lh dist_out/
       - uses: actions/upload-artifact@v4
         with:
           name: fenixon-cold-ios
-          path: cold-wallet/dist_out/FENIXON_Cold_Wallet_iOS_xcarchive.zip
+          path: cold-wallet/dist_out/*
 
   publish:
     needs: [desktop, android, ios]

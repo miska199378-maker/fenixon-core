@@ -194,13 +194,26 @@ export function WalletDashboard({
     setSyncError('');
     setLoadingSync(true);
     try {
+      const cleanAddr = activeAccount.address.trim();
       const r = await fetch(
-        `https://fenixoncoin.xyz/api/address/utxos?address=${encodeURIComponent(activeAccount.address)}`
+        `https://fenixoncoin.xyz/api/address/${encodeURIComponent(cleanAddr)}/utxos`
       );
-      const j = (await r.json()) as { ok?: boolean; balance_fnx?: number; utxos?: FnxUtxo[]; error?: string };
+      const j = (await r.json()) as {
+        ok?: boolean;
+        balance?: number;
+        balance_fnx?: number;
+        utxos?: FnxUtxo[];
+        error?: string;
+      };
       if (!r.ok || !j.ok) throw new Error(j.error || 'Sync failed');
       const nextUtxos = j.utxos || [];
-      setBalanceFnx(Number(j.balance_fnx || 0));
+      const resolvedBalance =
+        j.balance_fnx !== undefined
+          ? Number(j.balance_fnx)
+          : j.balance !== undefined
+            ? Number(j.balance)
+            : nextUtxos.reduce((acc, u) => acc + Number(u.amount || 0), 0);
+      setBalanceFnx(Number.isFinite(resolvedBalance) ? resolvedBalance : 0);
       setUtxos(nextUtxos);
       setUtxoJson(JSON.stringify(nextUtxos, null, 2));
     } catch (err) {
@@ -230,10 +243,21 @@ export function WalletDashboard({
     const clean = toAddr.trim();
     if (!clean) return null;
     try {
-      decodeBech32Address(clean, 'fnx');
-      return { ok: true, text: ru ? 'Адрес fnx1 валиден' : 'Valid fnx1 address' };
-    } catch {
-      return { ok: false, text: ru ? 'Некорректный адрес fnx1...' : 'Invalid fnx1 address checksum' };
+      const prog = decodeBech32Address(clean, 'fnx');
+      const kind = prog.length === 32 ? 'P2WSH' : 'P2WPKH';
+      return { ok: true, text: ru ? `Адрес fnx1 валиден (${kind})` : `Valid fnx1 address (${kind})` };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'Invalid Bech32 prefix') {
+        return { ok: false, text: ru ? 'Ожидается адрес fnx1...' : 'Expected fnx1... address' };
+      }
+      if (msg === 'Bech32 checksum failed') {
+        return {
+          ok: false,
+          text: ru ? 'Ошибка контрольной суммы fnx1 (проверьте опечатку)' : 'Invalid fnx1 checksum (check for typo)',
+        };
+      }
+      return { ok: false, text: ru ? 'Некорректный адрес fnx1...' : 'Invalid fnx1 address' };
     }
   }, [toAddr, ru]);
 
