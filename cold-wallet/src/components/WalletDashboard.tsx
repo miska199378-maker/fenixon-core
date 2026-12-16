@@ -86,6 +86,8 @@ export function WalletDashboard({
   const [utxos, setUtxos] = useState<FnxUtxo[]>([]);
   const [utxoJson, setUtxoJson] = useState('');
   const [syncError, setSyncError] = useState('');
+  const [priceUsd, setPriceUsd] = useState<number | null>(null);
+  const [priceChange24h, setPriceChange24h] = useState<number | null>(null);
 
   const [qrAddr, setQrAddr] = useState('');
   const [qrWif, setQrWif] = useState('');
@@ -195,9 +197,10 @@ export function WalletDashboard({
     setLoadingSync(true);
     try {
       const cleanAddr = activeAccount.address.trim();
-      const r = await fetch(
-        `https://fenixoncoin.xyz/api/address/${encodeURIComponent(cleanAddr)}/utxos`
-      );
+      const [r, pr] = await Promise.all([
+        fetch(`https://fenixoncoin.xyz/api/address/${encodeURIComponent(cleanAddr)}/utxos`),
+        fetch('https://fenixoncoin.xyz/api/price').catch(() => null),
+      ]);
       const j = (await r.json()) as {
         ok?: boolean;
         balance?: number;
@@ -216,6 +219,22 @@ export function WalletDashboard({
       setBalanceFnx(Number.isFinite(resolvedBalance) ? resolvedBalance : 0);
       setUtxos(nextUtxos);
       setUtxoJson(JSON.stringify(nextUtxos, null, 2));
+
+      if (pr && pr.ok) {
+        const pj = (await pr.json().catch(() => null)) as {
+          ok?: boolean;
+          priceUsd?: number;
+          priceChange24h?: number;
+        } | null;
+        if (pj?.ok && Number.isFinite(Number(pj.priceUsd)) && Number(pj.priceUsd) > 0) {
+          setPriceUsd(Number(pj.priceUsd));
+          setPriceChange24h(
+            typeof pj.priceChange24h === 'number' && Number.isFinite(pj.priceChange24h)
+              ? pj.priceChange24h
+              : null
+          );
+        }
+      }
     } catch (err) {
       setSyncError(err instanceof Error ? err.message : 'Network error');
     } finally {
@@ -571,6 +590,24 @@ export function WalletDashboard({
                     {balanceFnx === null ? '—' : balanceFnx.toLocaleString('en-US', { maximumFractionDigits: 8 })}{' '}
                     <span className="text-amber-400 text-2xl sm:text-3xl font-semibold">FNX</span>
                   </div>
+                  {priceUsd !== null && !airGap && (
+                    <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono tabular-nums text-zinc-300">
+                      {balanceFnx !== null && (
+                        <span className="text-emerald-400 font-semibold">
+                          ≈ ${(balanceFnx * priceUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
+                        </span>
+                      )}
+                      {balanceFnx !== null && <span className="text-zinc-600">·</span>}
+                      <span className="text-zinc-400">
+                        1 FNX ≈ ${priceUsd < 0.01 ? priceUsd.toFixed(5) : priceUsd.toFixed(4)}
+                      </span>
+                      {priceChange24h !== null && (
+                        <span className={priceChange24h >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                          ({priceChange24h >= 0 ? '+' : ''}{priceChange24h.toFixed(2)}% 24h)
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="flex items-center gap-2 pt-1">
                     <span className="font-mono text-xs text-zinc-400 break-all">{activeAccount.address}</span>
                     <button
