@@ -22,7 +22,7 @@
 | Founder Reserve (marked Locked) | `15,000,000.75277 FNX` |
 | Mined outside reserve | `6,754,949.24723 FNX` |
 
-> **Note:** At the time of this snapshot, the reserve is marked as Locked in the Rich List UI and `/api/richlist` API (`"locked": true`). The `/api/circulating` and `/api/supply/circulating` endpoints currently return total mined supply (`21,754,950 FNX`).
+> **Note (updated 2026-12-23):** The reserve is marked as Locked in the Rich List UI and `/api/richlist` API (`"locked": true`). The `/api/circulating`, `/api/supply/circulating`, `/api/info`, and `/api/market` endpoints now dynamically subtract the locked reserve balance from total mined supply, while `/api/supply` and `/api/supply/total` return total mined supply.
 
 ## Polygon wFNX Bridge Reserves
 
