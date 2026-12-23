@@ -6,6 +6,7 @@ SHA-256d Proof-of-Work cryptocurrency built on Bitcoin Core v31 with Native SegW
 - **Website & Explorer:** https://fenixoncoin.xyz
 - **Official Mining Pool (0% Fee):** https://fenixoncoin.xyz/pool
 - **Releases:** https://github.com/miska199378-maker/fenixon-core/releases
+- **Reserve Disclosure (Locked):** [RESERVE_LOCK.md](RESERVE_LOCK.md) (`15,000,000.75277 FNX` marked Locked · [Release](https://github.com/miska199378-maker/fenixon-core/releases/tag/reserve-lock-2026-12))
 - **Listing Kit (JSON):** https://fenixoncoin.xyz/listing-kit.json
 - **Public API Docs:** https://fenixoncoin.xyz/api-docs.html
 - **Polygon Bridge (`wFNX`):** `0xb19a26478C073172E8bfC669b01627408DF422e7` (Chain ID `137`, `8` decimals)
