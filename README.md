@@ -22,8 +22,8 @@ SHA-256d Proof-of-Work cryptocurrency built on Bitcoin Core v31 with Native SegW
 - **Target Block Time:** `600s` (10 minutes)
 - **Difficulty Retarget:** every `2,016` blocks (`1,209,600s` / 14 days — standard Bitcoin Core)
 - **P2P Port:** `9333` | **RPC Port:** `9332`
-- **Seed Node:** `13.61.173.199:9333`
-- **Stratum Pool (0% Fee):** `stratum+tcp://13.61.173.199:3333` (PROP) | `stratum+tcp://13.61.173.199:3334` (SOLO)
+- **Seed Node:** `seed1.fenixoncoin.xyz:9333` (`13.61.208.140:9333`)
+- **Stratum Pool (0% Fee):** `stratum+tcp://pool.fenixoncoin.xyz:3333` (PROP) | `stratum+tcp://pool.fenixoncoin.xyz:3334` (SOLO)
 
 ## Emission Schedule & Transparency
 
