@@ -3,9 +3,9 @@
 #include <array>
 #include <cstdint>
 
-// BIP155 IPv4 13.61.173.199:9333
+// BIP155 IPv4 13.61.208.140:9333
 static const uint8_t chainparams_seed_main[] = {
-    0x01,0x04,0x0d,0x3d,0xad,0xc7,0x24,0x75
+    0x01,0x04,0x0d,0x3d,0xd0,0x8c,0x24,0x75
 };
 static const std::array<uint8_t, 0> chainparams_seed_test{};
 static const std::array<uint8_t, 0> chainparams_seed_testnet4{};

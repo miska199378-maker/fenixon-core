@@ -150,7 +150,7 @@ public:
         // This is fine at runtime as we'll fall back to using them as an addrfetch if they don't support the
         // service bits we want, but we should get them updated to support all service bits wanted by any
         // release ASAP to avoid it where possible.
-        vSeeds.emplace_back("fenixoncoin.xyz.");
+        vSeeds.emplace_back("seed1.fenixoncoin.xyz.");
         // vSeeds cleared for FENIXON // Matt Corallo, only supports x9
         // vSeeds cleared for FENIXON // Jonas Schnelli, only supports x1, x5, x9, and xd
         // vSeeds cleared for FENIXON // Peter Todd, only supports x1, x5, x9, and xd
