@@ -10,16 +10,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Remove 9 Bitcoin testnet/testnet4/signet DNS seeds (build copy only)
+        run: |
+          set -e
+          sed -i -E 's|^([[:space:]]*)(vSeeds\.emplace_back\(".*(jonasschnelli|petertodd|sprovoost|bluematt|achownodes|wiz\.biz).*)|\1// removed Bitcoin seed: \2|' src/kernel/chainparams.cpp
+          echo "=== REMAINING ACTIVE vSeeds.emplace_back LINES ==="
+          grep -n '^[[:space:]]*vSeeds\.emplace_back(' src/kernel/chainparams.cpp
+          REMAIN=$(grep -c '^[[:space:]]*vSeeds\.emplace_back(' src/kernel/chainparams.cpp)
+          echo "REMAINING_COUNT=$REMAIN"
+          test "$REMAIN" -eq 2
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake pkgconf libboost-dev libevent-dev libsqlite3-dev bsdmainutils
-
-      - name: Remove 9 Bitcoin testnet/testnet4/signet DNS seeds (build copy only)
-        run: |
-          sed -i 's|^\([[:space:]]*\)\(vSeeds\.emplace_back(".*\(jonasschnelli\|petertodd\|sprovoost\|bluematt\|achownodes\|wiz\.biz\).*\)$|\1// removed Bitcoin seed: \2|' src/kernel/chainparams.cpp
-          echo "=== REMAINING vSeeds.emplace_back LINES ==="
-          grep -n 'vSeeds\.emplace_back(' src/kernel/chainparams.cpp
 
       - name: Configure and build bitcoind and bitcoin-cli
         run: |
@@ -46,13 +50,16 @@ jobs:
       - name: Verify embedded seeds and libraries
         run: |
           set -e
+          echo "CHECK 1: seed1.fenixoncoin.xyz. present"
           grep -aFq "seed1.fenixoncoin.xyz." dist/fenixond
+          echo "CHECK 2: zero Bitcoin testnet seeds"
           ! grep -aFq "testnet-seed.bitcoin.jonasschnelli.ch." dist/fenixond
           ! grep -aFq "seed.testnet.bitcoin.sprovoost.nl." dist/fenixond
+          echo "CHECK 3: zero retired IP text"
           ! grep -aFq "13.61.173.199" dist/fenixond
           echo "=== DNS SEED STRINGS ==="
-          grep -aEo ".{0,10}fenixoncoin\.xyz\." dist/fenixond | sort -u
-          echo "=== FIXED SEED BYTES CHECK ==="
+          LC_ALL=C grep -aEo ".{0,10}fenixoncoin\.xyz\." dist/fenixond | sort -u
+          echo "CHECK 4: fixed seed bytes"
           od -An -tx1 -v dist/fenixond | tr -d ' \n' > /tmp/bin.hex
           grep -q "01040d3dd08c2475" /tmp/bin.hex
           ! grep -q "01040d3dadc72475" /tmp/bin.hex
