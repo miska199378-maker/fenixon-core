@@ -13,7 +13,7 @@ jobs:
       - name: Remove 9 Bitcoin testnet/testnet4/signet DNS seeds (build copy only)
         run: |
           set -e
-          sed -i -E 's|^([[:space:]]*)(vSeeds\.emplace_back\(".*(jonasschnelli|petertodd|sprovoost|bluematt|achownodes|wiz\.biz).*)|\1// removed Bitcoin seed: \2|' src/kernel/chainparams.cpp
+          sed -i -E 's#^([[:space:]]*)(vSeeds\.emplace_back\(".*(jonasschnelli|petertodd|sprovoost|bluematt|achownodes|wiz\.biz).*)$#\1// removed Bitcoin seed: \2#' src/kernel/chainparams.cpp
           echo "=== REMAINING ACTIVE vSeeds.emplace_back LINES ==="
           grep -n '^[[:space:]]*vSeeds\.emplace_back(' src/kernel/chainparams.cpp
           REMAIN=$(grep -c '^[[:space:]]*vSeeds\.emplace_back(' src/kernel/chainparams.cpp)
@@ -61,8 +61,8 @@ jobs:
           LC_ALL=C grep -aEo ".{0,10}fenixoncoin\.xyz\." dist/fenixond | sort -u
           echo "CHECK 4: fixed seed bytes"
           od -An -tx1 -v dist/fenixond | tr -d ' \n' > /tmp/bin.hex
-          grep -q "01040d3dd08c2475" /tmp/bin.hex
-          ! grep -q "01040d3dadc72475" /tmp/bin.hex
+          grep -Fq "01040d3dd08c2475" /tmp/bin.hex
+          ! grep -Fq "01040d3dadc72475" /tmp/bin.hex
           echo "ALL_SEED_CHECKS_PASSED"
           echo "=== LDD ==="
           ldd dist/fenixond
