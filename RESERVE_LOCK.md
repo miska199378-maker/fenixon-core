@@ -37,3 +37,20 @@
 - Rich List API: https://fenixoncoin.xyz/api/richlist
 - Reserve Address API: https://fenixoncoin.xyz/api/address/fnx1qv8vsnaxxrmmnk55d2eywc88pa54qnaqxp538wdrwhrfwetsqjllqu7y06h
 - Bridge Reserves API: https://fenixoncoin.xyz/api/reserves
+
+<!-- LIVE_BRIDGE_SNAPSHOT_START -->
+## Live Bridge Reserve Snapshot (2026-12-29 12:34 UTC)
+
+| Metric | Verified Value |
+|---|---|
+| Block Height | `#177907` |
+| Circulating Supply (excl. locked reserve) | `6,759,069.24723 FNX` |
+| L1 Bridge Reserve Vault | `fnx1qaqdhnm4v8pqf30wpn5cafc93l7yc0396cquhk4` |
+| Locked Native FNX (L1) | `587,049.4899 FNX` |
+| Minted wFNX Supply (Polygon PoS) | `581,769.095000 wFNX` |
+| Backing Ratio | **`100.91%`** |
+| wFNX Contract | `0xb19a26478C073172E8bfC669b01627408DF422e7` |
+| Live Verification API | https://fenixoncoin.xyz/api/reserves |
+
+*Automated audit snapshot — previous snapshots below are preserved for historical reference.*
+<!-- LIVE_BRIDGE_SNAPSHOT_END -->
